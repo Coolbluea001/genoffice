@@ -1,7 +1,11 @@
 /**
- * YEARFRAC with basis 1 (actual/actual) over at most one year.
+ * YEARFRAC with basis 0 (US 30/360), and with basis 1 (actual/actual) over at
+ * most one year.
  *
- * Univer divides the days by the average length of every calendar year the
+ * With basis 0 the last day of February counts as the 30th. Univer does that
+ * for the first date only, so 28 February 2023 to 29 February 2024 is 0.9972.
+ *
+ * With basis 1 Univer divides the days by the average length of every calendar year the
  * dates touch, so 1 January 2023 to 1 January 2024 is 365 / 365.5 = 0.9986 and
  * INT() of it is 0 full years. OpenFormula 1.2 (4.11.7.7) averages only spans
  * longer than a year. A shorter one has a single year length: 366 days when a
@@ -15,43 +19,16 @@ import {
   FUNCTION_NAMES_DATE,
   IFunctionService,
   NumberValueObject,
-  excelDateSerial,
   functionDate,
   type ArrayValueObject,
   type BaseFunction,
   type BaseValueObject,
 } from '@univerjs/engine-formula'
 
+import { singleYearLength, yearFraction } from './day-count'
 import type { UniverRuntime } from './univer-state'
 
 type FunctionCtor = new (name: string) => BaseFunction
-
-const DAY_MS = 86_400_000
-
-const isLeapYear = (year: number): boolean => new Date(Date.UTC(year, 1, 29)).getUTCMonth() === 1
-
-/// Calendar date of a whole 1900-system serial. Serials below 60 sit one day later
-/// because Excel counts a 29 February 1900 that never existed.
-export function dateOf(serial: number): Date {
-  return new Date(Date.UTC(1899, 11, serial < 60 ? 31 : 30) + serial * DAY_MS)
-}
-
-/// Days in the year for two dates in consecutive calendar years that are at
-/// most one year apart; null for every other pair.
-export function singleYearLength(from: number, to: number): 365 | 366 | null {
-  const start = dateOf(from)
-  const end = dateOf(to)
-  const year = start.getUTCFullYear()
-  if (end.getUTCFullYear() !== year + 1) return null
-  const months = end.getUTCMonth() - start.getUTCMonth()
-  if (months > 0 || (months === 0 && end.getUTCDate() > start.getUTCDate())) return null
-  const hasLeapDay = [year, year + 1].some((candidate) => {
-    if (!isLeapYear(candidate)) return false
-    const leapDay = excelDateSerial(new Date(Date.UTC(candidate, 1, 29)))
-    return from <= leapDay && leapDay <= to
-  })
-  return hasLeapDay ? 366 : 365
-}
 
 export function scalar(value: BaseValueObject): BaseValueObject {
   return value.isArray() ? (value as ArrayValueObject).getFirstCell() : value
@@ -63,7 +40,7 @@ export function createYearfracExecutor(): BaseFunction | null {
   )?.[0] as FunctionCtor | undefined
   if (!YearfracBuiltin) return null
 
-  class YearfracWithinYear extends YearfracBuiltin {
+  class YearfracFunction extends YearfracBuiltin {
     override calculate(
       startDate: BaseValueObject,
       endDate: BaseValueObject,
@@ -72,8 +49,9 @@ export function createYearfracExecutor(): BaseFunction | null {
       const builtin = (...args: BaseValueObject[]): BaseValueObject =>
         super.calculate(...args) as BaseValueObject
       const result = basis ? builtin(startDate, endDate, basis) : builtin(startDate, endDate)
-      if (!basis || result.isError()) return result
-      if (Math.floor(Number(scalar(basis).getValue())) !== 1) return result
+      if (result.isError()) return result
+      const basisValue = basis ? Math.floor(Number(scalar(basis).getValue())) : 0
+      if (basisValue !== 0 && basisValue !== 1) return result
 
       // Basis 3 is days / 365, so counting from serial 0 reads a date the way
       // the builtin does, date text included.
@@ -85,12 +63,13 @@ export function createYearfracExecutor(): BaseFunction | null {
       )
       const from = Math.min(...serials)
       const to = Math.max(...serials)
+      if (basisValue === 0) return NumberValueObject.create(yearFraction(from, to, 0))
       const yearDays = singleYearLength(from, to)
       return yearDays === null ? result : NumberValueObject.create((to - from) / yearDays)
     }
   }
 
-  return new YearfracWithinYear(FUNCTION_NAMES_DATE.YEARFRAC)
+  return new YearfracFunction(FUNCTION_NAMES_DATE.YEARFRAC)
 }
 
 export function installYearfracFix(runtime: UniverRuntime): { dispose(): void } {

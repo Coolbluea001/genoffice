@@ -25,21 +25,11 @@ import {
   type BaseValueObject,
 } from '@univerjs/engine-formula'
 
+import { dateOf, days360, daysInMonth, isMonthEnd, monthsBetween } from './day-count'
 import type { UniverRuntime } from './univer-state'
-import { dateOf, scalar } from './yearfrac-function'
+import { scalar } from './yearfrac-function'
 
 type FunctionCtor = new (name: string) => BaseFunction
-
-const daysInMonth = (year: number, month: number): number =>
-  new Date(Date.UTC(year, month + 1, 0)).getUTCDate()
-
-export const isMonthEnd = (date: Date): boolean =>
-  date.getUTCDate() === daysInMonth(date.getUTCFullYear(), date.getUTCMonth())
-
-const isFebruaryEnd = (date: Date): boolean => date.getUTCMonth() === 1 && isMonthEnd(date)
-
-const monthsBetween = (from: Date, to: Date): number =>
-  (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + to.getUTCMonth() - from.getUTCMonth()
 
 export interface Coupons {
   /// The last coupon date on or before the settlement.
@@ -82,26 +72,6 @@ function actualPeriodDays(settlement: number, maturity: number, frequency: numbe
   }
   const { previous, next } = couponsAround(settlement, last, frequency)
   return next - previous
-}
-
-/// Days between two dates when every month has 30. The European count takes a
-/// 31st as the 30th. The US one also does that with the end of February, but
-/// with the second date only if the first one was moved too. For a whole coupon
-/// period Excel moves both.
-export function days360(from: number, to: number, method: 'european' | 'us' | 'period'): number {
-  const start = dateOf(from)
-  const end = dateOf(to)
-  let startDay = start.getUTCDate()
-  let endDay = end.getUTCDate()
-  if (method === 'european') {
-    endDay = Math.min(endDay, 30)
-  } else {
-    const both = method === 'period'
-    if (isFebruaryEnd(end) && (both || isFebruaryEnd(start))) endDay = 30
-    if (endDay === 31 && (both || startDay >= 30)) endDay = 30
-    if (isFebruaryEnd(start)) startDay = 30
-  }
-  return monthsBetween(start, end) * 30 + endDay - Math.min(startDay, 30)
 }
 
 interface Bond {

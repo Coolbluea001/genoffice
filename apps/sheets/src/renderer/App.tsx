@@ -584,6 +584,7 @@ import { installRateFallback } from './rate-function'
 import { installYearfracFix } from './yearfrac-function'
 import { installAccrintFix } from './accrint-function'
 import { installOddPeriodFix } from './odd-period-functions'
+import { installMaturityFix } from './maturity-functions'
 import { installLookupArrayVectorFix } from './lookup-vector'
 import { installOffsetFix } from './offset-function'
 import {
@@ -2883,12 +2884,14 @@ export function App({
     const largeSamplesDisposable = installLargeSamples(runtime)
     // DB has one more period when the first year isn't a whole one.
     const dbFunctionDisposable = installDbFix(runtime)
-    // YEARFRAC basis 1 counts one whole year as 1, not 0.9986.
+    // YEARFRAC counts one whole year as 1, not 0.9986.
     const yearfracDisposable = installYearfracFix(runtime)
     // ACCRINT counts the real days for actual/actual.
     const accrintDisposable = installAccrintFix(runtime)
     // ODDFPRICE and the like count every coupon period until the first coupon.
     const oddPeriodDisposable = installOddPeriodFix(runtime)
+    // PRICEMAT, DISC and the like count years in the same way as YEARFRAC.
+    const maturityDisposable = installMaturityFix(runtime)
     // =MAX(A1,) is at least 0, because the empty argument is 0.
     const emptyMaxArgumentDisposable = installEmptyMaxArgumentFix(runtime)
     // LOOKUP over a 2-D lookup_vector still answers from result_vector, the
@@ -4711,6 +4714,7 @@ export function App({
       yearfracDisposable.dispose()
       accrintDisposable.dispose()
       oddPeriodDisposable.dispose()
+      maturityDisposable.dispose()
       emptyMaxArgumentDisposable.dispose()
       lookupVectorDisposable.dispose()
       ifsEmptySetDisposable.dispose()

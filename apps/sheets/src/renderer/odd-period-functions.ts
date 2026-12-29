@@ -22,16 +22,10 @@ import {
   type BaseValueObject,
 } from '@univerjs/engine-formula'
 
-import {
-  builtinOf,
-  couponsAround,
-  days360,
-  isMonthEnd,
-  monthsBefore,
-  serialOf,
-} from './coupon-functions'
+import { builtinOf, couponsAround, monthsBefore, serialOf } from './coupon-functions'
+import { dateOf, days360, daysBetween, isMonthEnd } from './day-count'
 import type { UniverRuntime } from './univer-state'
-import { dateOf, scalar } from './yearfrac-function'
+import { scalar } from './yearfrac-function'
 
 interface Bond {
   settlement: number
@@ -40,11 +34,6 @@ interface Bond {
   redemption: number
   frequency: number
   basis: number
-}
-
-function daysBetween(from: number, to: number, basis: number): number {
-  if (basis === 0) return days360(from, to, 'us')
-  return basis === 4 ? days360(from, to, 'european') : to - from
 }
 
 interface FirstPeriod {

@@ -21,7 +21,8 @@ import {
   type BaseValueObject,
 } from '@univerjs/engine-formula'
 
-import { builtinOf, couponsAround, days360, serialOf, type Coupons } from './coupon-functions'
+import { builtinOf, couponsAround, serialOf, type Coupons } from './coupon-functions'
+import { days360 } from './day-count'
 import type { UniverRuntime } from './univer-state'
 import { scalar } from './yearfrac-function'
 

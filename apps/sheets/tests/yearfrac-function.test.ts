@@ -32,6 +32,15 @@ const withinOneYear: [formula: string, expected: number][] = [
   ['=INT(YEARFRAC(A1,A2,1))', 1],
 ]
 
+// Excel. The last day of February counts as the 30th.
+const februaryEnds: [formula: string, expected: number][] = [
+  ['=YEARFRAC(DATE(2023,2,28),DATE(2024,2,29))', 1],
+  ['=YEARFRAC(DATE(1993,2,28),DATE(2000,2,29),0)', 7],
+  ['=YEARFRAC(DATE(2000,2,29),DATE(1993,2,28),0)', 7],
+  ['=YEARFRAC(DATE(1993,2,28),DATE(1996,3,31),0)', 3.086111111111],
+  ['=YEARFRAC(DATE(2023,2,28),DATE(2024,2,28),0)', 358 / 360],
+]
+
 const unchanged: [formula: string, expected: unknown][] = [
   ['=YEARFRAC(DATE(2012,1,1),DATE(2012,7,30),1)', 211 / 366], // Excel's documented example
   ['=YEARFRAC(DATE(2023,1,1),DATE(2023,12,31),1)', 364 / 365],
@@ -49,9 +58,9 @@ const unchanged: [formula: string, expected: unknown][] = [
   ['=YEARFRAC(A1,NA(),1)', '#N/A'],
 ]
 
-const all = [...withinOneYear, ...unchanged]
+const all = [...withinOneYear, ...februaryEnds, ...unchanged]
 
-describe('YEARFRAC actual/actual', () => {
+describe('YEARFRAC', () => {
   let univer: Univer
   let api: FUniver
   let installed: { dispose(): void }
